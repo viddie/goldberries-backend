@@ -39,7 +39,9 @@ FROM submission
 JOIN challenge ON submission.challenge_id = challenge.id
 LEFT JOIN map ON challenge.map_id = map.id
 JOIN difficulty ON challenge.difficulty_id = difficulty.id
+LEFT JOIN account ON account.player_id = submission.player_id
 WHERE $time_filter AND submission.is_verified = true AND challenge.is_rejected = false
+  AND (account.is_suspended IS NULL OR account.is_suspended = false)
 GROUP BY date_trunc('month', submission.date_achieved, 'UTC') AT TIME ZONE 'UTC', difficulty.id
 ORDER BY date_achieved DESC, difficulty.id
 ";
@@ -58,7 +60,7 @@ while ($row = pg_fetch_assoc($result)) {
 
 //t0+ submissions
 $time_filter = "submission_date_achieved AT TIME ZONE 'UTC' >= '$month-01' AND submission_date_achieved AT TIME ZONE 'UTC' < '$month-01'::date + INTERVAL '1 month'";
-$query = "SELECT * FROM view_submissions WHERE submission_is_verified = TRUE AND submission_new_challenge_id IS NULL AND difficulty_sort >= $all_clears_tier_sort AND $time_filter ORDER BY submission_date_achieved DESC";
+$query = "SELECT * FROM view_submissions WHERE submission_is_verified = TRUE AND submission_new_challenge_id IS NULL AND (player_account_is_suspended IS NULL OR player_account_is_suspended = false) AND difficulty_sort >= $all_clears_tier_sort AND $time_filter ORDER BY submission_date_achieved DESC";
 $result = pg_query_params_or_die($DB, $query);
 $submissions_t0 = [];
 while ($row = pg_fetch_assoc($result)) {
@@ -75,6 +77,7 @@ $query = "SELECT
   MIN(submission_date_achieved AT TIME ZONE 'UTC') AS first_clear_date 
 FROM view_submissions 
 WHERE challenge_id IS NOT NULL AND difficulty_sort >= $first_clears_tier_sort AND submission_is_verified = TRUE
+  AND (player_account_is_suspended IS NULL OR player_account_is_suspended = false)
 GROUP BY challenge_id
 HAVING MIN(submission_date_achieved AT TIME ZONE 'UTC') >= '$month-01' AND MIN(submission_date_achieved AT TIME ZONE 'UTC') < '$month-01'::date + INTERVAL '1 month'
 ORDER BY first_clear_date DESC";
@@ -83,7 +86,7 @@ $newly_cleared_t3 = [];
 while ($row = pg_fetch_assoc($result)) {
   $challenge = Challenge::get_by_id($DB, $row['challenge_id']);
   $challenge->expand_foreign_keys($DB, 5);
-  $challenge->fetch_submissions($DB);
+  $challenge->fetch_submissions($DB, true);
   $newly_cleared_t3[] = $challenge;
 }
 
