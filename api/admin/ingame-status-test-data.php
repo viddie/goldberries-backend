@@ -145,6 +145,30 @@ $s->practice([8, 9]);
 $s->event('close', 9, false);
 $scenarios[] = $s->finish(40);
 
+// Won and closed the game: not in the main list, but still in the recent winners dialog
+$s = new TestScenario("Win + close (should only be shown in recent winners)", ['challenge_id' => $map_challenges[2], 'max_room_number' => 30], 20, 20);
+$s->run(1, 12, 'death');
+$s->run(1, 30, 'win');
+$s->event('close', 30, false);
+$scenarios[] = $s->finish(50);
+
+// Won and closed the game a while ago: past the recency window, but still in the recent winners dialog
+$s = new TestScenario("Win + close 20 minutes ago (should only be shown in recent winners)", ['challenge_id' => $map_challenges[3], 'max_room_number' => 20], 14, 14);
+$s->run(1, 20, 'win');
+$s->event('close', 20, false);
+$scenarios[] = $s->finish(20 * 60);
+
+// Won and then lost connection, without a close event: past the recency window, but still in the recent winners dialog
+$s = new TestScenario("Win, then no more updates for 8 minutes (should only be shown in recent winners)", ['challenge_id' => $map_challenges[0], 'max_room_number' => 40], 30, 30);
+$s->run(1, 40, 'win');
+$scenarios[] = $s->finish(8 * 60);
+
+// Won and closed the game over an hour ago: too old for the recent winners dialog
+$s = new TestScenario("Win + close over an hour ago (should NOT be shown)", ['challenge_id' => $map_challenges[1], 'max_room_number' => 25], 20, 20);
+$s->run(1, 25, 'win');
+$s->event('close', 25, false);
+$scenarios[] = $s->finish(61 * 60);
+
 // Closed the game and started it again: shown again, graph shows a close marker
 $s = new TestScenario("Closed the game, then started it again (close marker)", ['challenge_id' => $map_challenges[3], 'max_room_number' => 20], null, 12);
 $s->run(1, 6, 'death');
