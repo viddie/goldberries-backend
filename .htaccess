@@ -82,6 +82,11 @@ RewriteCond %{HTTP_USER_AGENT} Discordbot [NC]
 RewriteCond %{REQUEST_URI} ^/monthly-recap/?(.*?)$
 RewriteRule ^monthly-recap/?(.*?)$ /embed/monthly-recap.php [QSA,L]
 
+# Rewrite specifically the Discordbot user agent from yearly-recap page to the embed page
+RewriteCond %{HTTP_USER_AGENT} Discordbot [NC]
+RewriteCond %{REQUEST_URI} ^/yearly-recap/([0-9]+)(/([0-9]+))?/?$
+RewriteRule ^yearly-recap/([0-9]+)(/([0-9]+))?/?$ /embed/yearly-recap.php?id=$1&year=$3 [QSA,L]
+
 # Rewrite specifically the Discordbot user agent from rejected-maps page to the embed page
 RewriteCond %{HTTP_USER_AGENT} Discordbot [NC]
 RewriteCond %{REQUEST_URI} ^/rejected-maps/?(.*?)$
