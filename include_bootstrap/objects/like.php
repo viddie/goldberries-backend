@@ -260,6 +260,33 @@ class Like extends DbObject
   }
 
   /**
+   * Get the summed up time taken of a player's wishlist entries, in seconds. Entries for challenges where the player
+   * already has a verified, non-obsolete submission with a time taken are left out.
+   * @param resource $DB Database connection
+   * @param int $player_id The player ID to get the wishlist time for
+   * @return int
+   */
+  static function get_player_wishlist_time($DB, int $player_id): int
+  {
+    $query = "SELECT SUM(l.time_taken) AS wishlist_time
+      FROM \"like\" l
+      WHERE l.player_id = $1
+        AND l.is_wishlist = true
+        AND l.time_taken > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM submission s
+          WHERE s.player_id = l.player_id
+            AND s.challenge_id = l.challenge_id
+            AND s.is_verified = true
+            AND s.is_obsolete = false
+            AND s.time_taken IS NOT NULL
+        )";
+    $result = pg_query_params_or_die($DB, $query, [$player_id], "Failed to get wishlist time for player {$player_id}");
+    $row = pg_fetch_assoc($result);
+    return intval($row['wishlist_time']);
+  }
+
+  /**
    * Get the wishlist entries of the given players on the given challenges that contain at least one piece of
    * information (progress or comment). Low death PBs require a progress, so they are covered by the progress check.
    * @param resource $DB Database connection

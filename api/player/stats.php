@@ -31,6 +31,7 @@ $response = [
   "count_by_difficulty" => [],
   "total_count" => 0,
   "total_time" => 0,
+  "total_time_wishlist" => 0,
   "account" => []
 ];
 
@@ -53,6 +54,9 @@ $result = pg_query_params_or_die($DB, $query);
 if ($row = pg_fetch_assoc($result)) {
   $response["total_time"] = intval($row["total_time"]);
 }
+
+$response["total_time_wishlist"] = Like::get_player_wishlist_time($DB, $id);
+$response["total_time"] += $response["total_time_wishlist"];
 #endregion
 
 #region Account Registered
