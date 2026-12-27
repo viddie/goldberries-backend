@@ -98,8 +98,17 @@ if [[ -t 1 ]]; then
   RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' RESET=$'\e[0m'
 fi
 
+SOCKET_DIR="$(mktemp -d)"
+SSH_OPTIONS=(-o ControlMaster=auto -o "ControlPath=$SOCKET_DIR/ssh" -o ControlPersist=60)
+
+close_connection() {
+  ssh "${SSH_OPTIONS[@]}" -O exit "$HOST" 2>/dev/null || true
+  rm -rf "$SOCKET_DIR"
+}
+trap close_connection EXIT
+
 check_status=0
-ssh "$HOST" "command -v rsync >/dev/null || exit 10; test -d $(printf '%q' "$TARGET_PATH") || exit 11" || check_status=$?
+ssh "${SSH_OPTIONS[@]}" "$HOST" "command -v rsync >/dev/null || exit 10; test -d $(printf '%q' "$TARGET_PATH") || exit 11" || check_status=$?
 case "$check_status" in
   0) ;;
   10) die "rsync is not installed on $HOST" ;;
@@ -107,7 +116,7 @@ case "$check_status" in
   *) die "Could not connect to $HOST" ;;
 esac
 
-RSYNC=(rsync -rlcz --secluded-args "--exclude-from=$IGNORE_FILE" "--filter=protect /*")
+RSYNC=(rsync -rlcz -e "ssh -o ControlMaster=no -o 'ControlPath=$SOCKET_DIR/ssh'" --secluded-args "--exclude-from=$IGNORE_FILE" "--filter=protect /*")
 SOURCE="$ROOT_DIR/"
 DESTINATION="$HOST:$TARGET_PATH/"
 
