@@ -37,6 +37,10 @@
 /api/auth/dev_account_override.php
 /api/admin/test/
 
+# Edited through the website
+
+/assets/data/search-abbreviations.json*
+
 # Generated embed images
 
 /embed/img/cache/
