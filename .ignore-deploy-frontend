@@ -1,0 +1,9 @@
+# rsync exclude patterns. A leading "/" anchors a pattern to the frontend's build folder.
+
+# Data
+
+/badges/
+/emotes/
+/icons/
+/img/
+/md/

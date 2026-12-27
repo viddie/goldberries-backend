@@ -4,6 +4,7 @@
 
 /deploy.sh
 /.ignore-deploy
+/.ignore-deploy-frontend
 /.env
 /.env.example
 /.dockerignore

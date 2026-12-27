@@ -3,28 +3,33 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="$ROOT_DIR/.env"
-IGNORE_FILE="$ROOT_DIR/.ignore-deploy"
+FRONTEND_DIR="$ROOT_DIR/../frontend"
+FRONTEND_KEEP_DAYS=30
 
 usage() {
   cat <<EOF
-Usage: ./deploy.sh [--commit] [--clean] [--host <host>] [--path <path>]
+Usage: ./deploy.sh [--frontend] [--commit] [--clean] [--host <host>] [--path <path>]
 
 Compares the local files with the files on the server and lists the differences.
 Nothing is changed on the server unless --commit is given.
 
+  --frontend      Deploy the frontend instead of the backend. Uses the existing build in
+                  ../frontend/build, so run "npm run build" there first
   --commit        Upload all files that are new or changed
-  --clean         With --commit: also delete backend files that only exist on the server
+  --clean         With --commit: also delete files that only exist on the server
                   Without --commit: only preview what would be deleted
+                  With --frontend: only files that have been unused for $FRONTEND_KEEP_DAYS days
   --host <host>   SSH host, e.g. user@example.com or an alias from ~/.ssh/config
   --path <path>   Absolute path of the project on the server
   -h, --help      Show this help
 
 Host and path can also be set as DEPLOY_HOST and DEPLOY_PATH, either in the
-environment or in .env. Files listed in .ignore-deploy are never compared,
-uploaded or deleted.
+environment or in .env. Files listed in .ignore-deploy (backend) or
+.ignore-deploy-frontend (frontend) are never compared, uploaded or deleted.
 
-Only files inside of the backend's own top level folders (e.g. api, embed) can be
-deleted. Everything else in the target path, like the frontend, is left alone.
+Only files inside of the deployed project's own top level folders can be deleted,
+e.g. api and embed for the backend, or static and locales for the frontend.
+Everything else in the target path is left alone.
 EOF
 }
 
@@ -53,6 +58,11 @@ print_files() {
   printf "  ${color}${marker} %s${RESET}\n" "$@"
 }
 
+FRONTEND=false
+run_remote() {
+  ssh "${SSH_OPTIONS[@]}" "$HOST" "cd $(printf '%q' "$TARGET_PATH") && $1"
+}
+
 COMMIT=false
 CLEAN=false
 HOST="${DEPLOY_HOST:-$(read_env_value DEPLOY_HOST)}"
@@ -60,6 +70,7 @@ TARGET_PATH="${DEPLOY_PATH:-$(read_env_value DEPLOY_PATH)}"
 
 while (($# > 0)); do
   case "$1" in
+    --frontend) FRONTEND=true ;;
     --commit) COMMIT=true ;;
     --clean) CLEAN=true ;;
     --host)
@@ -83,6 +94,17 @@ while (($# > 0)); do
   esac
   shift
 done
+
+if $FRONTEND; then
+  LABEL="Frontend"
+  SOURCE="$FRONTEND_DIR/build/"
+  IGNORE_FILE="$ROOT_DIR/.ignore-deploy-frontend"
+  [[ -f "$SOURCE/index.html" ]] || die "No frontend build found in $SOURCE. Run 'npm run build' in the frontend first"
+else
+  LABEL="Backend"
+  SOURCE="$ROOT_DIR/"
+  IGNORE_FILE="$ROOT_DIR/.ignore-deploy"
+fi
 
 [[ -n "$HOST" ]] || die "No host given. Use --host or set DEPLOY_HOST in .env"
 [[ "$HOST" != -* ]] || die "Invalid host '$HOST'"
@@ -117,10 +139,9 @@ case "$check_status" in
 esac
 
 RSYNC=(rsync -rlcz -e "ssh -o ControlMaster=no -o 'ControlPath=$SOCKET_DIR/ssh'" --secluded-args "--exclude-from=$IGNORE_FILE" "--filter=protect /*")
-SOURCE="$ROOT_DIR/"
 DESTINATION="$HOST:$TARGET_PATH/"
 
-echo "Comparing with $HOST:$TARGET_PATH ..."
+echo "Comparing the ${LABEL,,} with $HOST:$TARGET_PATH ..."
 changes="$("${RSYNC[@]}" --dry-run --delete --out-format='%i %n' "$SOURCE" "$DESTINATION")" || die "Comparing the files failed"
 
 new_files=()
@@ -137,15 +158,48 @@ while IFS= read -r line; do
   esac
 done <<<"$changes"
 
+files_to_delete=("${server_only_files[@]}")
+superseded_files=()
+kept_files=()
+if $FRONTEND && ((${#server_only_files[@]} > 0)); then
+  live_manifest="$(run_remote "cat asset-manifest.json 2>/dev/null || true" </dev/null)" || die "Reading the live asset-manifest.json failed"
+  old_files="$(printf './%s\0' "${server_only_files[@]}" |
+    run_remote "xargs -0 -r sh -c 'find \"\$@\" -maxdepth 0 -mtime +$((FRONTEND_KEEP_DAYS - 1)) 2>/dev/null || true' sh")" || die "Reading the file ages failed"
+
+  files_to_delete=()
+  for file in "${server_only_files[@]}"; do
+    if [[ "$live_manifest" == *"\"/$file\""* ]]; then
+      superseded_files+=("$file")
+      kept_files+=("$file")
+    elif [[ $'\n'"$old_files"$'\n' == *$'\n'"./$file"$'\n'* ]]; then
+      files_to_delete+=("$file")
+    else
+      kept_files+=("$file")
+    fi
+  done
+fi
+
 print_files "New files, not on the server yet" "$GREEN" "+" "${new_files[@]}"
 print_files "Changed files" "$YELLOW" "~" "${changed_files[@]}"
-print_files "Backend files that only exist on the server" "$RED" "-" "${server_only_files[@]}"
+if $FRONTEND; then
+  print_files "Unused files, kept until they have been unused for $FRONTEND_KEEP_DAYS days" "" "=" "${kept_files[@]}"
+  print_files "Unused files, older than $FRONTEND_KEEP_DAYS days" "$RED" "-" "${files_to_delete[@]}"
+else
+  print_files "Backend files that only exist on the server" "$RED" "-" "${files_to_delete[@]}"
+fi
 
 upload_count=$((${#new_files[@]} + ${#changed_files[@]}))
-delete_count=${#server_only_files[@]}
+delete_count=${#files_to_delete[@]}
 
 echo
-echo "Summary: ${#new_files[@]} new, ${#changed_files[@]} changed, $delete_count only on the server"
+echo "Summary: ${#new_files[@]} new, ${#changed_files[@]} changed, ${#server_only_files[@]} only on the server"
+
+if $FRONTEND; then
+  newer_files="$(find "$FRONTEND_DIR"/{src,public,package.json,.env.production} -type f -newer "$SOURCE/index.html" 2>/dev/null | wc -l)" || true
+  if ((newer_files > 0)); then
+    echo "${YELLOW}Warning: $newer_files frontend source file(s) are newer than the build. Run 'npm run build' to include them.${RESET}"
+  fi
+fi
 
 if ! $COMMIT; then
   if $CLEAN; then
@@ -161,12 +215,20 @@ if ((upload_count == 0)) && ! { $CLEAN && ((delete_count > 0)); }; then
   exit 0
 fi
 
-if $CLEAN; then
+echo "Deploying ..."
+if $FRONTEND; then
+  if ((${#superseded_files[@]} > 0)); then
+    printf './%s\0' "${superseded_files[@]}" | run_remote "xargs -0 -r touch -c" || die "Marking the replaced files as unused failed, nothing was uploaded"
+  fi
+  "${RSYNC[@]}" --exclude=/index.html "$SOURCE" "$DESTINATION" || die "Deploying failed, index.html was not updated and still points to the previous build"
+elif $CLEAN; then
   RSYNC+=(--delete-after)
 fi
-
-echo "Deploying ..."
 "${RSYNC[@]}" "$SOURCE" "$DESTINATION" || die "Deploying failed, the server may be partially updated"
+
+if $FRONTEND && $CLEAN && ((delete_count > 0)); then
+  printf './%s\0' "${files_to_delete[@]}" | run_remote "xargs -0 -r rm -f" || die "The new files were uploaded, but deleting the unused files failed"
+fi
 
 echo "Uploaded $upload_count file(s)."
 if $CLEAN; then
