@@ -1,0 +1,54 @@
+# rsync exclude patterns. A leading "/" anchors a pattern to the project root.
+
+# Deployment and local config
+
+/deploy.sh
+/.ignore-deploy
+/.env
+/.env.example
+/.dockerignore
+/.gitignore
+/Dockerfile
+/LICENSE
+/apache.conf
+/cronfile
+/data.md
+/docker-compose.yml
+/php.ini
+
+# Folders
+
+/cache/
+/temp/
+/icons/
+/img/
+/emotes/
+/data/
+/badges/
+/api/admin/old_migration/
+/documentation/
+
+# Local only
+
+/.git/
+/.github/
+/backup.dump
+/api/auth/dev_account_override.php
+/api/admin/test/
+
+# Generated embed images
+
+/embed/img/cache/
+/embed/img/submission/
+/embed/img/campaign-collage/
+
+# Contain credentials on the server
+
+/api/traffic/log.sh
+/api/maintenance/run.sh
+
+# Other
+
+/README.md
+/assets/test.log
+/assets/fonts/
