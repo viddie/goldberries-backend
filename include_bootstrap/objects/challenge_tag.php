@@ -96,6 +96,44 @@ class ChallengeTag extends DbObject
   }
 
   /**
+   * All tag votes of a player on the challenges of a map, grouped by challenge. Challenges without votes are left out.
+   * @return array list of ['challenge_id' => int, 'player_id' => int, 'tag_value_ids' => int[], 'negative_tag_value_ids' => int[], 'challenge' => Challenge]
+   */
+  static function get_player_assignments_for_map($DB, int $map_id, int $player_id): array
+  {
+    $result = pg_query_params_or_die(
+      $DB,
+      "SELECT challenge.*, challenge_tag.tag_value_id, challenge_tag.is_negative
+       FROM challenge_tag
+       JOIN challenge ON challenge.id = challenge_tag.challenge_id
+       WHERE challenge.map_id = $1 AND challenge_tag.player_id = $2
+       ORDER BY challenge.sort ASC, challenge.requires_fc ASC, challenge.label ASC NULLS FIRST, challenge.id ASC, challenge_tag.tag_value_id",
+      [$map_id, $player_id],
+      "Failed to fetch tag assignments"
+    );
+
+    $assignments = [];
+    while ($row = pg_fetch_assoc($result)) {
+      $challenge_id = intval($row['id']);
+      if (!isset($assignments[$challenge_id])) {
+        $challenge = new Challenge();
+        $challenge->apply_db_data($row);
+        $challenge->expand_foreign_keys($DB, 2, false);
+        $assignments[$challenge_id] = [
+          'challenge_id' => $challenge_id,
+          'player_id' => $player_id,
+          'tag_value_ids' => [],
+          'negative_tag_value_ids' => [],
+          'challenge' => $challenge,
+        ];
+      }
+      $key = $row['is_negative'] === 't' ? 'negative_tag_value_ids' : 'tag_value_ids';
+      $assignments[$challenge_id][$key][] = intval($row['tag_value_id']);
+    }
+    return array_values($assignments);
+  }
+
+  /**
    * Aggregated tag counts ("chips") for a list of challenges.
    * `count` is the net total (positive votes - negative votes), `negative` the number of negative votes.
    * Votes of suspended players are ignored.

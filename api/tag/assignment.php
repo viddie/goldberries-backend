@@ -6,11 +6,22 @@ require_once('../api_bootstrap.inc.php');
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
   $challenge_id = intval($_REQUEST['challenge_id'] ?? 0);
   $player_id = intval($_REQUEST['player_id'] ?? 0);
-  if ($challenge_id <= 0) {
-    die_json(400, "Invalid or missing challenge_id");
-  }
   if ($player_id <= 0) {
     die_json(400, "Invalid or missing player_id");
+  }
+
+  // All assignments of the player on the challenges of a map
+  if (isset($_REQUEST['map_id'])) {
+    $map_id = intval($_REQUEST['map_id']);
+    if ($map_id <= 0) {
+      die_json(400, "Invalid map_id");
+    }
+    api_write(ChallengeTag::get_player_assignments_for_map($DB, $map_id, $player_id));
+    exit();
+  }
+
+  if ($challenge_id <= 0) {
+    die_json(400, "Invalid or missing challenge_id");
   }
 
   api_write([
