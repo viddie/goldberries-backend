@@ -53,6 +53,8 @@ if ($totals["clears"] === 0) {
   }
 }
 
-$real_url = constant("BASE_URL") . "/yearly-recap/{$id}/{$year}";
+$real_url = constant("BASE_URL") . "/wrapped/{$id}/{$year}";
 
-output_text_embed($real_url, $title_str, $description_str, "");
+$image_url = constant("BASE_URL") . "/emotes/catpog-christmas.png";
+
+output_thumbnail_embed($real_url, $title_str, $description_str, $image_url);

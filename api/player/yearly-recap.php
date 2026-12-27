@@ -5,6 +5,8 @@ require_once('../api_bootstrap.inc.php');
 $FIRST_YEAR = 2018;
 $HIGHLIGHT_COUNT = 5;
 $CAMPAIGN_COUNT = 5;
+$SYNC_FIRST_YEAR = 2026;
+$QUARTER_COUNT = 4;
 
 #region GET Request
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -353,6 +355,195 @@ $result = pg_query_params_or_die($DB, "
     AND date_verified < $3
 ", [$player_id, $year_start, $year_end], "Failed to query verified submissions");
 $verified_submissions = intval(pg_fetch_assoc($result)['count']);
+
+$result = pg_query_params_or_die($DB, "
+  SELECT COUNT(*) AS count
+  FROM account
+  WHERE player_id = $1
+    AND role >= $2
+    AND is_suspended = false
+    AND date_created < $3
+", [$player_id, $HELPER, $year_end], "Failed to query team membership");
+$is_team_member = intval(pg_fetch_assoc($result)['count']) > 0;
+#endregion
+
+#region Suggestion box
+$result = pg_query_params_or_die($DB, "
+  SELECT
+    COUNT(*) AS created,
+    COUNT(*) FILTER (WHERE suggestion.is_accepted = true) AS accepted,
+    COUNT(*) FILTER (WHERE suggestion.is_accepted = false) AS rejected
+  FROM suggestion
+  WHERE suggestion.author_id = $1
+    AND suggestion.is_verified = true
+    AND suggestion.date_created >= $2
+    AND suggestion.date_created < $3
+", [$player_id, $year_start, $year_end], "Failed to query suggestions");
+$row = pg_fetch_assoc($result);
+$suggestions = [
+  'created' => intval($row['created']),
+  'accepted' => intval($row['accepted']),
+  'rejected' => intval($row['rejected']),
+];
+
+$result = pg_query_params_or_die($DB, "
+  SELECT
+    COUNT(*) FILTER (WHERE suggestion_vote.vote = '+') AS votes_for,
+    COUNT(*) FILTER (WHERE suggestion_vote.vote = '-') AS votes_against,
+    COUNT(*) FILTER (WHERE suggestion_vote.vote = 'i') AS votes_indifferent,
+    COUNT(*) FILTER (WHERE BTRIM(suggestion_vote.comment) <> '') AS comments,
+    AVG(CHAR_LENGTH(BTRIM(suggestion_vote.comment))) FILTER (WHERE BTRIM(suggestion_vote.comment) <> '') AS comment_average,
+    MAX(CHAR_LENGTH(BTRIM(suggestion_vote.comment))) FILTER (WHERE BTRIM(suggestion_vote.comment) <> '') AS comment_longest,
+    COUNT(*) FILTER (WHERE suggestion_vote.vote <> 'i' AND suggestion.is_accepted IS NOT NULL) AS decided,
+    COUNT(*) FILTER (
+      WHERE (suggestion_vote.vote = '+' AND suggestion.is_accepted = true)
+        OR (suggestion_vote.vote = '-' AND suggestion.is_accepted = false)
+    ) AS with_outcome
+  FROM suggestion_vote
+  JOIN suggestion ON suggestion.id = suggestion_vote.suggestion_id
+  WHERE suggestion_vote.player_id = $1
+    AND suggestion.author_id IS DISTINCT FROM $1
+    AND suggestion.is_verified = true
+    AND suggestion.date_created >= $2
+    AND suggestion.date_created < $3
+    AND " . Account::sql_not_suspended('suggestion.author_id') . "
+", [$player_id, $year_start, $year_end], "Failed to query suggestion votes");
+$row = pg_fetch_assoc($result);
+$suggestions['votes'] = [
+  'for' => intval($row['votes_for']),
+  'against' => intval($row['votes_against']),
+  'indifferent' => intval($row['votes_indifferent']),
+  'comments' => intval($row['comments']),
+  'comment_average' => $row['comment_average'] === null ? null : round(floatval($row['comment_average']), 1),
+  'comment_longest' => $row['comment_longest'] === null ? null : intval($row['comment_longest']),
+  'decided' => intval($row['decided']),
+  'with_outcome' => intval($row['with_outcome']),
+];
+
+$suggestions['community'] = null;
+if ($suggestions['votes']['comments'] > 0) {
+  $result = pg_query_params_or_die($DB, "
+    SELECT
+      AVG(CHAR_LENGTH(BTRIM(suggestion_vote.comment))) AS comment_average,
+      MAX(CHAR_LENGTH(BTRIM(suggestion_vote.comment))) AS comment_longest
+    FROM suggestion_vote
+    JOIN suggestion ON suggestion.id = suggestion_vote.suggestion_id
+    WHERE BTRIM(suggestion_vote.comment) <> ''
+      AND suggestion.author_id IS DISTINCT FROM suggestion_vote.player_id
+      AND suggestion.is_verified = true
+      AND suggestion.date_created >= $1
+      AND suggestion.date_created < $2
+      AND " . Account::sql_not_suspended('suggestion.author_id') . "
+      AND " . Account::sql_not_suspended('suggestion_vote.player_id') . "
+  ", [$year_start, $year_end], "Failed to query community comments");
+  $row = pg_fetch_assoc($result);
+  $suggestions['community'] = [
+    'comment_average' => round(floatval($row['comment_average']), 1),
+    'comment_longest' => intval($row['comment_longest']),
+  ];
+}
+#endregion
+
+#region Tags
+$tag_challenge_ids = [];
+foreach ($all_clears as $clear) {
+  if ($clear['year'] <= $year) {
+    $tag_challenge_ids[$clear['challenge_id']] = true;
+  }
+}
+
+$challenge_tags = [];
+if (count($tag_challenge_ids) > 0) {
+  $result = pg_query_params_or_die($DB, "
+    WITH " . ChallengeTag::get_consensus_ctes() . "
+    SELECT challenge_id, tag_id, tag_value_id, weight
+    FROM tag_consensus
+    WHERE challenge_id = ANY($1)
+  ", ["{" . implode(",", array_keys($tag_challenge_ids)) . "}"], "Failed to query challenge tags");
+  while ($row = pg_fetch_assoc($result)) {
+    $challenge_tags[intval($row['challenge_id'])][intval($row['tag_id'])][intval($row['tag_value_id'])] = floatval($row['weight']);
+  }
+}
+
+$tag_stats = [];
+$tagged_clears = 0;
+foreach ($all_clears as $clear) {
+  if ($clear['year'] > $year || !isset($challenge_tags[$clear['challenge_id']])) {
+    continue;
+  }
+  $is_recap_year = $clear['year'] === $year;
+  $quarter = intdiv(intval(substr($clear['day'], 5, 2)) - 1, 12 / $QUARTER_COUNT);
+  if ($is_recap_year) {
+    $tagged_clears++;
+  }
+
+  foreach ($challenge_tags[$clear['challenge_id']] as $tag_id => $values) {
+    if (!isset($tag_stats[$tag_id])) {
+      $tag_stats[$tag_id] = [
+        'tag_id' => $tag_id,
+        'clears' => 0,
+        'previous_clears' => 0,
+        'quarter_clears' => array_fill(0, $QUARTER_COUNT, 0),
+        'values' => [],
+      ];
+    }
+    if ($is_recap_year) {
+      $tag_stats[$tag_id]['clears']++;
+      $tag_stats[$tag_id]['quarter_clears'][$quarter]++;
+    } else {
+      $tag_stats[$tag_id]['previous_clears']++;
+    }
+
+    foreach ($values as $value_id => $weight) {
+      if (!isset($tag_stats[$tag_id]['values'][$value_id])) {
+        $tag_stats[$tag_id]['values'][$value_id] = [
+          'tag_value_id' => $value_id,
+          'weight' => 0.0,
+          'previous_weight' => 0.0,
+          'quarter_weights' => array_fill(0, $QUARTER_COUNT, 0.0),
+        ];
+      }
+      if ($is_recap_year) {
+        $tag_stats[$tag_id]['values'][$value_id]['weight'] += $weight;
+        $tag_stats[$tag_id]['values'][$value_id]['quarter_weights'][$quarter] += $weight;
+      } else {
+        $tag_stats[$tag_id]['values'][$value_id]['previous_weight'] += $weight;
+      }
+    }
+  }
+}
+
+$tags = [];
+ksort($tag_stats);
+foreach ($tag_stats as $tag_stat) {
+  if ($tag_stat['clears'] === 0) {
+    continue;
+  }
+  ksort($tag_stat['values']);
+  $tag_stat['values'] = array_map(function ($value) {
+    $value['weight'] = round($value['weight'], 4);
+    $value['previous_weight'] = round($value['previous_weight'], 4);
+    $value['quarter_weights'] = array_map(fn($weight) => round($weight, 4), $value['quarter_weights']);
+    return $value;
+  }, array_values($tag_stat['values']));
+  $tags[] = $tag_stat;
+}
+#endregion
+
+#region Goldberries Sync
+$sync = null;
+if ($year >= $SYNC_FIRST_YEAR) {
+  $result = pg_query_params_or_die($DB, "
+    SELECT COUNT(*) AS count
+    FROM ingame_status
+    JOIN account ON account.id = ingame_status.account_id
+    WHERE account.player_id = $1
+  ", [$player_id], "Failed to query ingame status");
+  $sync_updates = intval(pg_fetch_assoc($result)['count']);
+  if ($sync_updates > 0) {
+    $sync = ['updates' => $sync_updates, 'max_updates' => IngameStatus::$MAX_ENTRIES_PER_ACCOUNT];
+  }
+}
 #endregion
 
 api_write([
@@ -373,6 +564,7 @@ api_write([
     'lifetime_after' => $lifetime_before + count($clears),
     'verified_submissions' => $verified_submissions,
   ],
+  'is_team_member' => $is_team_member,
   'by_difficulty' => (object) $by_difficulty,
   'by_month' => $by_month,
   'by_objective' => $objectives,
@@ -390,6 +582,9 @@ api_write([
   'busiest_day' => $busiest_day,
   'longest_streak' => $longest_streak,
   'rank' => $rank,
+  'suggestions' => $suggestions,
+  'tags' => ['clears' => $tagged_clears, 'tags' => $tags],
+  'sync' => $sync,
 ]);
 #endregion
 
