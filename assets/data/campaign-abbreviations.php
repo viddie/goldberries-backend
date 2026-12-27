@@ -70,7 +70,7 @@ $CAMPAIGN_ABBREVIATIONS = [
     "id" => 168,
   ],
   [
-    "abbreviation" => ["zescent"],
+    "abbreviation" => ["zescent", "pace", "zenith's descent"],
     "id" => 992,
   ],
   [
@@ -212,5 +212,33 @@ $CAMPAIGN_ABBREVIATIONS = [
   [
     "abbreviation" => ["advicks"],
      "id" => 2804,
+  ],
+  [
+    "abbreviation" => ["explod"],
+    "id" => 1783,
+  ],
+  [
+    "abbreviation" => ["vssc"],
+    "id" => 3912,
+  ],
+  [
+    "abbreviation" => ["abzvm"],
+    "id" => 22,
+  ],
+  [
+    "abbreviation" => ["zontest"],
+    "id" => 252,
+  ],
+  [
+    "abbreviation" => ["zontest"],
+    "id" => 755,
+  ],
+  [
+    "abbreviation" => ["zontest"],
+    "id" => 834,
+  ],
+  [
+    "abbreviation" => ["zontest"],
+    "id" => 1336,
   ]
 ];

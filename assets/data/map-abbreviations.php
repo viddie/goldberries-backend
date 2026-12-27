@@ -1704,5 +1704,113 @@ $MAP_ABBREVIATIONS = [
   [
     "abbreviation" => ["gell"],
     "id" => 8016,
+  ],
+  [
+    "abbreviation" => ["horce"],
+    "id" => 913,
+  ],
+  [
+    "abbreviation" => ["xide", "xside", "x side"],
+    "id" => 1999,
+  ],
+  [
+    "abbreviation" => ["cvcg"],
+    "id" => 8640,
+  ],
+  [
+    "abbreviation" => ["sdr", "stuins"],
+    "id" => 839,
+  ],
+  [
+    "abbreviation" => ["ceet"],
+    "id" => 4200,
+  ],
+  [
+    "abbreviation" => ["lory"],
+    "id" => 2145,
+  ],
+  [
+    "abbreviation" => ["spitma", "spachine"],
+    "id" => 8922,
+  ],
+  [
+    "abbreviation" => ["0pawn"],
+    "id" => 9474,
+  ],
+  [
+    "abbreviation" => ["1pawn"],
+    "id" => 9468,
+  ],
+  [
+    "abbreviation" => ["2pawn"],
+    "id" => 9469,
+  ],
+  [
+    "abbreviation" => ["3pawn"],
+    "id" => 9470,
+  ],
+  [
+    "abbreviation" => ["4pawn"],
+    "id" => 9471,
+  ],
+  [
+    "abbreviation" => ["5pawn"],
+    "id" => 9472,
+  ],
+  [
+    "abbreviation" => ["6pawn"],
+    "id" => 9475,
+  ],
+  [
+    "abbreviation" => ["7pawn"],
+    "id" => 9473,
+  ],
+  [
+    "abbreviation" => ["7vvvvvv"],
+    "id" => 9414,
+  ],
+  [
+    "abbreviation" => ["prolock"],
+    "id" => 5693,
+  ],
+  [
+    "abbreviation" => ["marden"],
+    "id" => 2334,
+  ],
+  [
+    "abbreviation" => ["squircle"],
+    "id" => 2283,
+  ],
+  [
+    "abbreviation" => ["staot"],
+    "id" => 2285,
+  ],
+  [
+    "abbreviation" => ["janctum"],
+    "id" => 2296
+  ],
+  [
+    "abbreviation" => ["nollow"],
+    "id" => 2342,
+  ],
+  [
+    "abbreviation" => ["khutara"],
+    "id" => 2341,
+  ],
+  [
+    "abbreviation" => ["kkdk"],
+    "id" => 2448,
+  ],
+  [
+    "abbreviation" => ["th90"],
+    "id" => 2451,
+  ],
+  [
+    "abbreviation" => ["e418"],
+    "id" => 2446,
+  ],
+  [
+    "abbreviation" => ["5bgv"],
+    "id" => 10013,
   ]
 ];
