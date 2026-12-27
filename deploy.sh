@@ -5,6 +5,18 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="$ROOT_DIR/.env"
 FRONTEND_DIR="$ROOT_DIR/../frontend"
 FRONTEND_KEEP_DAYS=30
+READ_APP_VERSION="$(
+  cat <<'EOF'
+export LC_ALL=C
+bundle="$(grep -oE 'static/js/main\.[^"]+\.js' index.html 2>/dev/null | head -n 1)"
+if [ -f "$bundle" ]; then
+  variable="$(grep -oE 'ns\}\}\.json\?v=(\$\{|"\.concat\()[A-Za-z0-9_$]+' "$bundle" | head -n 1 | grep -oE '[A-Za-z0-9_$]+$')"
+  grep -oE '[ ,;][A-Za-z0-9_$]+="[0-9]+\.[0-9]+\.[0-9]+[^"]*"' "$bundle" | cut -c 2- | tr -d '"' |
+    awk -F = -v name="$variable" '$1 == name { print $2; exit }'
+fi
+true
+EOF
+)"
 
 usage() {
   cat <<EOF
@@ -58,11 +70,42 @@ print_files() {
   printf "  ${color}${marker} %s${RESET}\n" "$@"
 }
 
-FRONTEND=false
 run_remote() {
   ssh "${SSH_OPTIONS[@]}" "$HOST" "cd $(printf '%q' "$TARGET_PATH") && $1"
 }
 
+print_warning() {
+  echo "${YELLOW}Warning: $1${RESET}"
+}
+
+print_version_info() {
+  local package_version file translation_count=0
+  package_version="$(sed -nE 's/^  "version": "([^"]+)".*/\1/p' "$FRONTEND_DIR/package.json")"
+  for file in "${new_files[@]}" "${changed_files[@]}"; do
+    if [[ "$file" == locales/*.json ]]; then
+      translation_count=$((translation_count + 1))
+    fi
+  done
+
+  if [[ -n "$build_version" && "$package_version" != "$build_version" ]]; then
+    print_warning "package.json has version $package_version, but the build still has $build_version. Run 'npm run build' to update it."
+  fi
+
+  if [[ -z "$build_version" || -z "$live_version" ]]; then
+    print_warning "Could not compare the app versions (server: ${live_version:-unknown}, build: ${build_version:-unknown})."
+  elif [[ "$build_version" != "$live_version" ]]; then
+    echo "${CYAN}App version: $live_version on the server, $build_version in the build${RESET}"
+  elif ((upload_count == 0)); then
+    echo "${CYAN}App version: $live_version on the server and in the build${RESET}"
+  else
+    print_warning "This update does not change the app version ($live_version)."
+    if ((translation_count > 0)); then
+      print_warning "$translation_count translation file(s) differ, but browsers may keep using their cached ones. Increase the version in package.json and rebuild to avoid that."
+    fi
+  fi
+}
+
+FRONTEND=false
 COMMIT=false
 CLEAN=false
 HOST="${DEPLOY_HOST:-$(read_env_value DEPLOY_HOST)}"
@@ -115,9 +158,9 @@ command -v rsync >/dev/null || die "rsync is not installed locally"
 
 TARGET_PATH="${TARGET_PATH%/}"
 
-RED='' GREEN='' YELLOW='' RESET=''
+RED='' GREEN='' YELLOW='' CYAN='' RESET=''
 if [[ -t 1 ]]; then
-  RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' RESET=$'\e[0m'
+  RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' CYAN=$'\e[36m' RESET=$'\e[0m'
 fi
 
 SOCKET_DIR="$(mktemp -d)"
@@ -197,8 +240,12 @@ echo "Summary: ${#new_files[@]} new, ${#changed_files[@]} changed, ${#server_onl
 if $FRONTEND; then
   newer_files="$(find "$FRONTEND_DIR"/{src,public,package.json,.env.production} -type f -newer "$SOURCE/index.html" 2>/dev/null | wc -l)" || true
   if ((newer_files > 0)); then
-    echo "${YELLOW}Warning: $newer_files frontend source file(s) are newer than the build. Run 'npm run build' to include them.${RESET}"
+    print_warning "$newer_files frontend source file(s) are newer than the build. Run 'npm run build' to include them."
   fi
+
+  build_version="$(cd "$SOURCE" && sh -c "$READ_APP_VERSION")" || die "Reading the app version of the build failed"
+  live_version="$(run_remote "$READ_APP_VERSION" </dev/null)" || die "Reading the app version on the server failed"
+  print_version_info
 fi
 
 if ! $COMMIT; then
@@ -233,4 +280,13 @@ fi
 echo "Uploaded $upload_count file(s)."
 if $CLEAN; then
   echo "Deleted $delete_count file(s)."
+fi
+
+if $FRONTEND; then
+  deployed_version="$(run_remote "$READ_APP_VERSION" </dev/null)" || die "The deploy finished, but reading the app version on the server failed"
+  if [[ "$deployed_version" != "$live_version" ]]; then
+    echo "${GREEN}App version changed from ${live_version:-unknown} to ${deployed_version:-unknown}.${RESET}"
+  else
+    echo "App version is still ${deployed_version:-unknown}."
+  fi
 fi
