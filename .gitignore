@@ -5,6 +5,7 @@ temp
 cache
 
 assets/bin_structure.json
+assets/data/search-abbreviations.json*
 
 img/*.jpg
 img/*.png

@@ -1,5 +1,4 @@
 <?php
-require_once(__DIR__ . '/../../assets/data/campaign-abbreviations.php');
 
 class Campaign extends DbObject
 {
@@ -156,8 +155,6 @@ class Campaign extends DbObject
 
   static function search_by_name($DB, string $search, string $raw_search, bool $is_exact_search)
   {
-    global $CAMPAIGN_ABBREVIATIONS;
-
     $campaigns = array();
     $raw_search_lower = strtolower($raw_search);
     $raw_search_lower_escaped = pg_escape_string($raw_search_lower);
@@ -226,14 +223,11 @@ class Campaign extends DbObject
 
     //Check if the raw_search matches a known abbreviation. If yes, fetch the map and add it to the front of the list
     $abbreviation_matches = [];
-    foreach ($CAMPAIGN_ABBREVIATIONS as $abbreviation) {
-      if (array_search($raw_search_lower, $abbreviation['abbreviation']) !== false) {
-        $campaign_id = $abbreviation['id'];
-        $campaign = Campaign::get_by_id($DB, $campaign_id);
-        if ($campaign !== false) {
-          $campaign->fetch_maps($DB);
-          $abbreviation_matches[] = $campaign;
-        }
+    foreach (SearchAbbreviations::find_ids('campaign', $raw_search) as $campaign_id) {
+      $campaign = Campaign::get_by_id($DB, $campaign_id);
+      if ($campaign !== false) {
+        $campaign->fetch_maps($DB);
+        $abbreviation_matches[] = $campaign;
       }
     }
     if (count($abbreviation_matches) > 0) {

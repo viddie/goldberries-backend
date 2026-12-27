@@ -1,5 +1,4 @@
 <?php
-require_once(__DIR__ . '/../../assets/data/map-abbreviations.php');
 
 class Map extends DbObject
 {
@@ -286,7 +285,6 @@ class Map extends DbObject
 
   static function search_by_name($DB, string $search, string $raw_search, bool $is_exact_search)
   {
-    global $MAP_ABBREVIATIONS;
     $raw_search_lower = strtolower($raw_search);
     $raw_search_lower_escaped = pg_escape_string($raw_search_lower);
     $similar = $is_exact_search ? "" : " OR SIMILARITY(map.name, '$raw_search_lower_escaped') > 0.4";
@@ -356,13 +354,10 @@ class Map extends DbObject
 
     //Check if the raw_search matches a known abbreviation. If yes, fetch the map and add it to the front of the list
     $abbreviation_matches = [];
-    foreach ($MAP_ABBREVIATIONS as $abbreviation) {
-      if (array_search($raw_search_lower, $abbreviation['abbreviation']) !== false) {
-        $map_id = $abbreviation['id'];
-        $map = Map::get_by_id($DB, $map_id, 2);
-        if ($map !== false) {
-          $abbreviation_matches[] = $map;
-        }
+    foreach (SearchAbbreviations::find_ids('map', $raw_search) as $map_id) {
+      $map = Map::get_by_id($DB, $map_id, 2);
+      if ($map !== false) {
+        $abbreviation_matches[] = $map;
       }
     }
     if (count($abbreviation_matches) > 0) {
