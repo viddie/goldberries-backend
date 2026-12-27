@@ -80,6 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
   }
 
   $check_exists = ($_REQUEST['check_exists'] ?? 'false') === 'true';
+  $rooms_only = ($_REQUEST['rooms_only'] ?? 'false') === 'true';
 
   $json_path = GB_ROOT_LOCAL . "/cache/campaign_data/{$campaign_id}/{$file_key}.json";
   if (!file_exists($json_path)) {
@@ -94,6 +95,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
   $data = file_get_contents($json_path);
   if ($data === false) {
     die_json(500, "Failed to read map data");
+  }
+
+  if ($rooms_only) {
+    $map_data = json_decode($data, true);
+    if ($map_data === null) {
+      die_json(500, "Failed to parse map data");
+    }
+    api_write(MapData::get_rooms($map_data));
+    exit;
   }
 
   header('Content-Type: application/json; charset=utf-8');

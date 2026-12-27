@@ -52,6 +52,7 @@ require_once(GB_ROOT_LOCAL . "/include_bootstrap/session.php");
 require_once(GB_ROOT_LOCAL . "/include_bootstrap/discord_webhook.php");
 require_once(GB_ROOT_LOCAL . "/include_bootstrap/embed_manage.php");
 require_once(GB_ROOT_LOCAL . "/include_bootstrap/campaign_data_index.php");
+require_once(GB_ROOT_LOCAL . "/include_bootstrap/map_data.php");
 require_once(GB_ROOT_LOCAL . "/include_bootstrap/search_abbreviations.php");
 
 
