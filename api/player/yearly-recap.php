@@ -27,6 +27,8 @@ if (isset($_REQUEST['year'])) {
   }
 }
 
+$first_clears_only = isset($_REQUEST['first_clears']) && $_REQUEST['first_clears'] === 'true';
+
 $player = Player::get_by_id($DB, $player_id, 2, false);
 if ($player === false) {
   die_json(404, "Player not found");
@@ -233,6 +235,14 @@ $all_first_clears = array_values(array_filter($by_hardest, function ($clear) {
 }));
 $first_clears = array_slice($all_first_clears, 0, $HIGHLIGHT_COUNT);
 
+if ($first_clears_only) {
+  $submissions = get_recap_submissions($DB, array_column($all_first_clears, 'id'));
+  api_write(array_map(function ($clear) use ($submissions) {
+    return $submissions[$clear['id']];
+  }, $all_first_clears));
+  exit();
+}
+
 $rarest = null;
 foreach ($by_hardest as $clear) {
   if ($rarest === null || $clear['player_count'] < $rarest['player_count']) {
@@ -250,21 +260,7 @@ foreach (array_merge($hardest, $first_clears, [$rarest, $longest, $first_of_year
   }
 }
 
-$submissions = [];
-if (count($submission_ids) > 0) {
-  $result = pg_query_params_or_die(
-    $DB,
-    "SELECT * FROM view_submissions WHERE submission_id = ANY($1)",
-    ["{" . implode(",", array_keys($submission_ids)) . "}"],
-    "Failed to query submissions"
-  );
-  while ($row = pg_fetch_assoc($result)) {
-    $submission = new Submission();
-    $submission->apply_db_data($row, "submission_");
-    $submission->expand_foreign_keys($row, 5);
-    $submissions[$submission->id] = $submission;
-  }
-}
+$submissions = get_recap_submissions($DB, array_keys($submission_ids));
 $to_submission = function ($clear) use ($submissions) {
   return $clear === null ? null : $submissions[$clear['id']];
 };
@@ -589,6 +585,27 @@ api_write([
 #endregion
 
 #region Utility
+function get_recap_submissions($DB, $ids)
+{
+  $submissions = [];
+  if (count($ids) === 0) {
+    return $submissions;
+  }
+  $result = pg_query_params_or_die(
+    $DB,
+    "SELECT * FROM view_submissions WHERE submission_id = ANY($1)",
+    ["{" . implode(",", $ids) . "}"],
+    "Failed to query submissions"
+  );
+  while ($row = pg_fetch_assoc($result)) {
+    $submission = new Submission();
+    $submission->apply_db_data($row, "submission_");
+    $submission->expand_foreign_keys($row, 5);
+    $submissions[$submission->id] = $submission;
+  }
+  return $submissions;
+}
+
 function compare_clears_by_hardest($a, $b)
 {
   if ($a['difficulty_sort'] !== $b['difficulty_sort']) {
