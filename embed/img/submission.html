@@ -102,14 +102,17 @@
         /* overflow: hidden;
         text-overflow: ellipsis; */
       }
-      #mapName {
+      #mapTitle {
         font-size: 160%;
+        margin-top: 20px;
+        margin-bottom: 4px;
+      }
+      #mapName {
         margin-top: 0;
         margin-bottom: 4px;
         color: rgb(255, 255, 255);
       }
       #mapSuffix {
-        font-size: 160%;
         margin-top: 0;
         margin-bottom: 4px;
         margin-left: 8px;
@@ -120,6 +123,21 @@
         margin-top: 0;
         margin-bottom: 4px;
         color: rgb(202, 202, 202);
+      }
+      .clamp-2-lines {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        word-wrap: break-word;
+      }
+      #bottomRow {
+        position: absolute;
+        left: 20px;
+        right: 20px;
+        bottom: 20px;
+        width: auto;
+        justify-content: space-between;
       }
       .chip {
         display: inline-block;
@@ -257,14 +275,14 @@
           </h1>
         </div>
 
-        <p class="detail-small outlined-small" style="margin-top: 20px; margin-bottom: 4px">
+        <p id="mapTitle" class="detail-small outlined-small clamp-2-lines">
           <span id="mapName"> Map Name </span>
           <span id="mapSuffix"> [Label] </span>
         </p>
-        <p id="campaign" class="detail-small outlined-small" style="max-width: 750px">Campaign</p>
+        <p id="campaign" class="detail-small outlined-small clamp-2-lines" style="max-width: 750px">Campaign</p>
       </div>
       <span id="test"></span>
-      <div class="horizontal-stack" style="justify-content: space-between">
+      <div id="bottomRow" class="horizontal-stack">
         <div class="vertical-stack" style="align-self: flex-end">
           <div class="horizontal-stack" style="align-self: flex-start">
             <div id="verifiedChip" class="chip" style="align-self: flex-start">
