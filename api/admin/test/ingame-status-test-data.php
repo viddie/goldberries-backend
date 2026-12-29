@@ -67,6 +67,7 @@ $scenarios = [];
 // Golden run grind: practice with an off-path detour, deaths, a reset, heartbeats, session PB != overall PB.
 // Currently in a golden run (golden line on the graph)
 $s = new TestScenario("Golden run grind (deaths, reset, off-path detour, heartbeats, in golden run)", map_location($map_challenges[0], 40), null, 30);
+$s->practice([29, 30]); // The room of the overall PB is only known if the player has been there
 $s->practice([5, 6, 6, 7]);
 $s->off_path('lvl-07-secret', false);
 $s->practice([8]);

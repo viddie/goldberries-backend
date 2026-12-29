@@ -47,6 +47,8 @@ if (count($accounts) > 0) {
   }
 }
 
+$pb_rooms = IngameStatus::find_pb_rooms($DB, array_keys($grouped));
+
 $result = [];
 $all_statuses = [];
 foreach ($grouped as $account_id => $group) {
@@ -64,6 +66,7 @@ foreach ($grouped as $account_id => $group) {
     'last_activity' => $statuses[0]->date,
     'is_online' => $group['is_online'],
     'statuses' => $statuses,
+    'pb_rooms' => $pb_rooms[$account_id] ?? [],
   ];
   array_push($all_statuses, ...$statuses);
 }

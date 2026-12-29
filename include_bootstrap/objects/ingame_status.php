@@ -191,6 +191,37 @@ class IngameStatus extends DbObject
     return $grouped;
   }
 
+  // Returns the rooms that the session and overall PBs of the accounts refer to, grouped by account_id. PBs are only sent
+  // as room numbers, so the debug room name comes from the latest entry of the account in that room of the path. PBs in
+  // rooms without an entry are left out
+  static function find_pb_rooms($DB, array $account_ids): array
+  {
+    $query = "WITH pb AS (
+        SELECT DISTINCT s.account_id, s.challenge_id, s.max_room_number, p.room_number
+        FROM ingame_status s
+        CROSS JOIN LATERAL (VALUES (s.session_pb_room_number), (s.overall_pb_room_number)) AS p(room_number)
+        WHERE s.account_id = ANY($1::int[])
+      )
+      SELECT DISTINCT ON (account_id, challenge_id, max_room_number, room_number)
+        account_id, challenge_id, max_room_number, room_number, s.debug_room_name
+      FROM ingame_status s
+      JOIN pb USING (account_id, challenge_id, max_room_number, room_number)
+      WHERE s.room_name IS NOT NULL AND s.debug_room_name IS NOT NULL
+      ORDER BY account_id, challenge_id, max_room_number, room_number, s.date DESC, s.id DESC";
+    $result = pg_query_params_or_die($DB, $query, ["{" . implode(",", $account_ids) . "}"]);
+
+    $grouped = [];
+    while ($row = pg_fetch_assoc($result)) {
+      $grouped[intval($row['account_id'])][] = [
+        'challenge_id' => intval($row['challenge_id']),
+        'max_room_number' => intval($row['max_room_number']),
+        'room_number' => intval($row['room_number']),
+        'debug_room_name' => $row['debug_room_name'],
+      ];
+    }
+    return $grouped;
+  }
+
   static function count_for_account($DB, int $account_id): int
   {
     $result = pg_query_params_or_die($DB, "SELECT COUNT(*) FROM ingame_status WHERE account_id = $1", [$account_id]);
