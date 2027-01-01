@@ -3,13 +3,7 @@
 require_once('../api_bootstrap.inc.php');
 
 $ENTITY_NAMES = [
-  "batteries/battery",
-  "FGM2023/ThrowableCell",
-  "pandorasBox/propellerBox",
-  "cavern/crystalbomb",
-  "DonkerJellies/ReverseJelly",
-  "FlaglinesAndSuch/PlatformJelly",
-  "EeveeHelper/HoldableContainer"
+  "PrismaticHelper/CassetteKevin"
 ];
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
