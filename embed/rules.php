@@ -5,7 +5,7 @@ require_once (dirname(__FILE__) . '/embed_include.php');
 
 $DB = db_connect();
 
-$real_url = constant("BASE_URL") . "/top-golden-list";
+$real_url = constant("BASE_URL") . "/rules";
 $title_str = "Rules";
 $description_str = "Rules for submissions and maps, as well as general recommendations.";
 output_text_embed($real_url, $title_str, $description_str, "");

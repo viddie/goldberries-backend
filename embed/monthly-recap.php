@@ -5,7 +5,7 @@ require_once (dirname(__FILE__) . '/embed_include.php');
 
 $DB = db_connect();
 
-$real_url = constant("BASE_URL") . "/top-golden-list";
+$real_url = constant("BASE_URL") . "/monthly-recap";
 $title_str = "Monthly Recap";
 $description_str = "Take a look through history and see what happened in the past.";
 output_text_embed($real_url, $title_str, $description_str, "");

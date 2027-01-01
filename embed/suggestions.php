@@ -77,6 +77,6 @@ if ($challenge !== null) {
 $description_str .= "{$author->name}: {$comment_str}";
 
 
-$real_url = constant("BASE_URL") . "/suggestion/" . $submission->id;
+$real_url = constant("BASE_URL") . "/suggestions/" . $suggestion->id;
 
 output_text_embed($real_url, $title_str, $description_str, $campaign_str);

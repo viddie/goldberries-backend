@@ -52,7 +52,7 @@ class Player extends DbObject
     if ($customization) {
       //Controls if the customization should be set on this object from where ever the data originates
       if (isset($arr[$prefix . 'account_links']))
-        $this->account['links'] = $arr[$prefix . 'account_links'];
+        $this->account['links'] = Account::parse_links($arr[$prefix . 'account_links']);
       if (isset($arr[$prefix . 'account_input_method']))
         $this->account['input_method'] = $arr[$prefix . 'account_input_method'];
       if (isset($arr[$prefix . 'account_about_me']))

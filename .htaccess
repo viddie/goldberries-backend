@@ -12,6 +12,10 @@ RewriteRule ^(.*)$ https://%1/$1 [R=301,L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^img/map/([0-9]+)(?:&(.*))?$ /img/map/map_image.php?id=$1&$2 [QSA,L]
 
+# Return a 404 for API endpoints that do not exist
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^api/.*\.php$ - [L,R=404]
+
 # General rule to route "/api/{endpoint}" to "/api/{endpoint}/{endpoint}.php"
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^api/([^/]+)/?$ api/$1/$1.php [L]
@@ -70,7 +74,7 @@ RewriteRule ^campaign-list/?(.*?)$ /embed/campaign-list.php [QSA,L]
 # Rewrite specifically the Discordbot user agent from faq page to the embed page
 RewriteCond %{HTTP_USER_AGENT} Discordbot [NC]
 RewriteCond %{REQUEST_URI} ^/faq/?(.*?)$
-RewriteRule ^faq/?(.*?)$ /embed/faq.php [QSA,L]
+RewriteRule ^faq/?(.*?)$ /embed/faq.php?id=$1 [QSA,L]
 
 # Rewrite specifically the Discordbot user agent from rules page to the embed page
 RewriteCond %{HTTP_USER_AGENT} Discordbot [NC]
@@ -87,10 +91,10 @@ RewriteCond %{HTTP_USER_AGENT} Discordbot [NC]
 RewriteCond %{REQUEST_URI} ^/wrapped/([0-9]+)(/([0-9]+))?/?$
 RewriteRule ^wrapped/([0-9]+)(/([0-9]+))?/?$ /embed/yearly-recap.php?id=$1&year=$3 [QSA,L]
 
-# Rewrite specifically the Discordbot user agent from rejected-maps page to the embed page
+# Rewrite specifically the Discordbot user agent from rejected-challenges page to the embed page
 RewriteCond %{HTTP_USER_AGENT} Discordbot [NC]
-RewriteCond %{REQUEST_URI} ^/rejected-maps/?(.*?)$
-RewriteRule ^rejected-maps/?(.*?)$ /embed/rejected-maps.php [QSA,L]
+RewriteCond %{REQUEST_URI} ^/rejected-challenges/?(.*?)$
+RewriteRule ^rejected-challenges/?(.*?)$ /embed/rejected-challenges.php [QSA,L]
 
 # Rewrite specifically the Discordbot user agent from submit page to the embed page
 RewriteCond %{HTTP_USER_AGENT} Discordbot [NC]

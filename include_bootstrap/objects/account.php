@@ -89,19 +89,8 @@ class Account extends DbObject
       $this->email_verified = $arr[$prefix . 'email_verified'] === 't';
     if (isset($arr[$prefix . 'email_verify_code']))
       $this->email_verify_code = $arr[$prefix . 'email_verify_code'];
-    if (isset($arr[$prefix . 'links'])) {
-      $value = $arr[$prefix . 'links'];
-      $this->links = is_array($value) ? $value : explode("\t", $value);
-      //Trim all strings
-      $this->links = array_map(fn($link) => is_string($link) ? trim($link) : $link, $this->links);
-      //Remove empty strings, reindexing so it serializes as a JSON array
-      $this->links = array_values(array_filter($this->links, function ($link) {
-        return $link !== '';
-      }));
-      //Set to null if empty
-      if (count($this->links) === 0)
-        $this->links = null;
-    }
+    if (isset($arr[$prefix . 'links']))
+      $this->links = self::parse_links($arr[$prefix . 'links']);
     if (isset($arr[$prefix . 'input_method']))
       $this->input_method = $arr[$prefix . 'input_method'];
     if (isset($arr[$prefix . 'about_me']))
@@ -295,6 +284,14 @@ class Account extends DbObject
   #endregion
 
   #region Utility Functions
+  static function parse_links($value): ?array
+  {
+    $links = is_array($value) ? $value : explode("\t", $value);
+    $links = array_map(fn($link) => is_string($link) ? trim($link) : $link, $links);
+    $links = array_values(array_filter($links, fn($link) => $link !== ''));
+    return count($links) > 0 ? $links : null;
+  }
+
   function __toString()
   {
     $player_name = $this->player !== null ? "'{$this->player->name}'" : "<No Player>";
